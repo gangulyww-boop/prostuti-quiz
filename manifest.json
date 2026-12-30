@@ -1,0 +1,9 @@
+{
+  "name": "Prostuti Quiz",
+  "short_name": "Prostuti Quiz",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f2f5fb",
+  "theme_color": "#1f4e9c",
+  "description": "Competitive exam quiz practice and mock test app."
+}
