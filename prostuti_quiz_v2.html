@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:search" content="Prostuti Quiz, a study app for competitive exams. Practice by subject and chapter, mock tests with timer and negative marking, wrong-question review, bookmarks, monthly reports, clock, countdown timer and stopwatch. Questions are in Bangla, the interface is in English.">
+<title>Prostuti Quiz</title>
+<style>
+:root{--bg:#f2f5fb;--card:#fff;--tx:#1d2330;--pri:#1f4e9c;--ok:#2e9e4f;--bad:#c63c3c;--mut:#6b7280;--sel:#dbe6f7}
+:root[data-theme=dark]{--bg:#121822;--card:#1d2634;--tx:#e8edf5;--pri:#6c9ee8;--mut:#9aa6b8;--sel:#2b3a52}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Noto Sans Bengali",sans-serif;background:var(--bg);color:var(--tx);padding-bottom:76px;font-size:16px}
+header{position:sticky;top:0;z-index:5;background:var(--pri);color:#fff;display:flex;align-items:center;gap:8px;padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top,0px))}
+header b{flex:1;font-size:18px}
+#clock{font-size:12px;opacity:.9}
+main{max-width:620px;margin:auto;padding:10px}
+.card{background:var(--card);border-radius:12px;padding:12px;margin:10px 0;box-shadow:0 1px 3px #0002}
+.sec{display:none}.sec.on{display:block}
+button{font:inherit;font-size:15px;padding:10px 12px;margin:3px 2px;border:0;border-radius:9px;background:var(--pri);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--pri);border:1px solid var(--pri)}
+button.full{display:block;width:100%;text-align:left;margin:6px 0}
+button:disabled{opacity:.5}
+.opt{background:var(--sel);color:var(--tx);display:block;width:100%;text-align:left;margin:6px 0}
+.opt.sel{outline:2px solid var(--pri)}
+.opt.right{background:var(--ok);color:#fff}
+.opt.wrong{background:var(--bad);color:#fff}
+.mut{color:var(--mut);font-size:13px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid #0001}
+.qtext{font-size:1.1em;line-height:1.55}
+.big{font-size:44px;font-variant-numeric:tabular-nums;text-align:center;margin:8px 0}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);display:flex;justify-content:space-around;padding:4px 0 calc(4px + env(safe-area-inset-bottom,0px));box-shadow:0 -1px 4px #0002;z-index:5}
+nav button{background:none;color:var(--tx);font-size:11px;margin:0;padding:6px 2px}
+nav button.on{color:var(--pri);font-weight:bold}
+.bars{display:flex;align-items:flex-end;gap:2px;height:120px;border-bottom:1px solid #0003;margin-top:8px}
+.bars div{flex:1;background:var(--pri);min-height:2px;border-radius:2px 2px 0 0}
+input,select{font:inherit;padding:6px;border-radius:6px;border:1px solid #0003;background:var(--card);color:var(--tx)}
+</style>
+</head>
+<body>
+<header>
+  <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true">
+    <circle cx="20" cy="20" r="19" fill="#1f4e9c"/>
+    <path d="M12 21c-3-1-4-4-3-7 1-3 4-4 6-3 1-3 5-4 7-2 2-2 6-1 7 2 3 0 5 3 4 6 2 2 1 6-2 7 0 3-3 5-6 4-2 2-6 2-7 0-2 1-6 0-7-2-3 0-5-2-5-5z" fill="#f7c6d0"/>
+    <path d="M20 9v20M14 15c2 1 3 3 2 5M26 15c-2 1-3 3-2 5M14 25c2-1 3-1 4 0M26 25c-2-1-3-1-4 0" stroke="#1f4e9c" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+    <circle cx="31" cy="9" r="3" fill="#ffd54a"/>
+  </svg>
+  <b>Prostuti Quiz</b>
+  <span id="clock"></span>
+</header>
+
+<main>
+<section id="s-home" class="sec on">
+  <div class="card">
+    <div id="sumline" class="mut"></div>
+    <button class="full" id="bMix">🔀 Mixed practice (all subjects)</button>
+    <button class="full ghost" id="bMixTest">📝 Mixed mock test</button>
+  </div>
+  <div id="subjList"></div>
+  <div class="card">
+    <b>Add questions</b>
+    <p class="mut">Upload a CSV. Columns: Question, A, B, C, D, Answer, Subject, Chapter</p>
+    <button class="full" id="bImp">📄 Upload CSV file</button>
+    <div id="impMsg" class="mut"></div>
+  </div>
+  <div class="card">
+    <button class="full ghost" id="bBak">💾 Download backup</button>
+    <button class="full ghost" id="bRes">♻️ Restore backup</button>
+    <button class="full ghost" id="bReset">🔄 Reset all questions</button>
+    <div id="bkMsg" class="mut"></div>
+  </div>
+</section>
+
+<section id="s-subj" class="sec">
+  <div class="card"><b id="subjTitle"></b>
+    <div><button id="sPrac">Practice</button><button id="sTest" class="ghost">Mock test</button></div>
+  </div>
+  <div class="card" id="chList"></div>
+</section>
+
+<section id="s-quiz" class="sec">
+  <div class="card">
+    <div id="qmeta" class="mut"></div>
+    <div id="tbox" class="mut"></div>
+    <p id="qtext" class="qtext"></p>
+    <div id="opts"></div>
+    <div id="qact"></div>
+    <button class="ghost" id="bmBtn">☆ Bookmark</button>
+    <div id="tools"></div>
+  </div>
+  <button class="full ghost" id="qBack">⬅️ Back to home</button>
+</section>
+
+<section id="s-tstart" class="sec">
+  <div class="card"><b>Mock test</b><p id="tsInfo" class="mut"></p>
+    <p>Use the timer?</p>
+    <button class="full" id="tOn">⏱️ Start with timer</button>
+    <button class="full ghost" id="tOff">Start without timer</button>
+  </div>
+  <button class="full ghost" id="tBack">⬅️ Back</button>
+</section>
+
+<section id="s-res" class="sec">
+  <div class="card" id="resBody"></div>
+  <button class="full" id="rHome">⬅️ Back to home</button>
+</section>
+
+<section id="s-time" class="sec">
+  <div class="card"><div class="mut">Date and time</div><div id="bigClock" class="big"></div><div id="dateTxt" class="mut" style="text-align:center"></div></div>
+  <div class="card">
+    <b>Countdown timer</b>
+    <div class="big" id="cdDisp">00:00</div>
+    <p style="text-align:center">Minutes: <input type="number" id="cdMin" min="1" max="300" value="10" style="width:70px"></p>
+    <button id="cdStart">▶ Start</button><button class="ghost" id="cdPause">⏸ Pause</button><button class="ghost" id="cdReset">↺ Reset</button>
+  </div>
+  <div class="card">
+    <b>Stopwatch</b>
+    <div class="big" id="swDisp">00:00.0</div>
+    <button id="swStart">▶ Start</button><button class="ghost" id="swPause">⏸ Pause</button><button class="ghost" id="swLap">🏁 Lap</button><button class="ghost" id="swReset">↺ Reset</button>
+    <div id="laps" class="mut"></div>
+  </div>
+</section>
+
+<section id="s-stats" class="sec">
+  <div class="card"><b>Today</b><div id="today" class="mut"></div></div>
+  <div class="card"><b>Calendar</b>
+    <div id="calHead" class="row"></div>
+    <div id="calGrid"></div>
+    <div id="calInfo" class="mut">Tap a date to see that day's result.</div>
+  </div>
+  <div class="card"><b>Last 30 days (questions per day)</b><div class="bars" id="bars"></div><div id="barLbl" class="mut"></div></div>
+  <div class="card"><b>By chapter</b><div id="chStats"></div></div>
+  <div class="card" id="totStats"></div>
+</section>
+
+<section id="s-set" class="sec">
+  <div class="card">
+    <p>Negative marking per wrong answer:
+      <select id="setNeg"><option value="0">None</option><option value="0.25">0.25</option><option value="0.33">0.33</option><option value="0.5">0.50</option></select></p>
+    <p>Questions in a mock test:
+      <select id="setTc"><option>20</option><option>50</option><option>100</option></select></p>
+    <p><label><input type="checkbox" id="setTimer"> Timer on by default for mock tests</label></p>
+    <p>Default countdown minutes:
+      <select id="setCdMin"><option>5</option><option>10</option><option>15</option><option>30</option><option>60</option></select></p>
+    <p>Font size:
+      <select id="setFs"><option value="14">Small</option><option value="16">Medium</option><option value="18">Large</option><option value="20">Extra large</option></select></p>
+    <p><label><input type="checkbox" id="setClock"> Show clock in header</label></p>
+    <p><label><input type="checkbox" id="setDark"> Dark mode</label></p>
+    <p><label><input type="checkbox" id="setBw"> Black and white (grayscale)</label></p>
+  </div>
+</section>
+</main>
+
+<nav>
+  <button data-go="home" class="on">🏠 Home</button>
+  <button data-go="rev">❌ Wrong</button>
+  <button data-go="bm">☆ Saved</button>
+  <button data-go="time">⏱ Timer</button>
+  <button data-go="stats">📊 Report</button>
+  <button data-go="set">⚙️ Settings</button>
+</nav>
+
+<input type="file" id="fileCsv" accept=".csv,text/csv" hidden>
+<input type="file" id="fileRes" accept=".json,application/json" hidden>
+
+<script>
+const $ = id => document.getElementById(id);
+const DB = "prostuti_v1", ST = "q", UNK = "Unknown chapter";
+let db, Q = [], keys = new Set(), resetArmed = false, submitArmed = false;
+let S = Object.assign({neg: 0, tc: 20, timer: true, cd: 10, fs: 16, clock: true, dark: false},
+                      JSON.parse(localStorage.getItem("pset") || "{}"));
+let L = JSON.parse(localStorage.getItem("plog") || "{}");
+let scope = {sub: null, ch: null}, mode = "prac", cur = null, test = null;
+let tInt = null, tLeft = 0, paused = false, timerOn = false;
+let cdLeft = 0, cdInt = null, swMs = 0, swInt = null, swLaps = [];
+
+const chOf = q => q.ch || UNK;
+const today = () => new Date().toLocaleDateString("en-CA");
+const keyOf = q => [q.question, q.a, q.b, q.c, q.d].join("|");
+const inScope = q => (!scope.sub || q.sub === scope.sub) && (!scope.ch || chOf(q) === scope.ch);
+const fmt = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+const el = (tag, text, cls, fn) => {
+  const e = document.createElement(tag);
+  if (text != null) e.textContent = text;
+  if (cls) e.className = cls;
+  if (fn) e.onclick = fn;
+  return e;
+};
+const row = (...nodes) => { const d = el("div", "", "row"); nodes.forEach(n => d.appendChild(n)); return d; };
+const msg = (id, t) => { $(id).textContent = t; };
+
+function write(list, op) {
+  return new Promise((res, rej) => {
+    if (!list.length) return res();
+    const t = db.transaction(ST, "readwrite");
+    const s = t.objectStore(ST);
+    list.forEach(q => s[op](q));
+    t.oncomplete = () => res();
+    t.onerror = () => rej(t.error);
+  });
+}
+async function loadAll() {
+  Q = await new Promise((res, rej) => {
+    const r = db.transaction(ST, "readonly").objectStore(ST).getAll();
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  keys = new Set(Q.map(q => q.k));
+}
+function logAdd(n, c) {
+  const d = today();
+  L[d] = L[d] || {n: 0, c: 0};
+  L[d].n += n; L[d].c += c;
+  localStorage.setItem("plog", JSON.stringify(L));
+}
+
+// ---------- CSV ----------
+function parseCSV(text) {
+  text = text.replace(/^\uFEFF/, "");
+  const rows = []; let r = [], f = "", inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQ) {
+      if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else inQ = false; }
+      else f += c;
+    } else if (c === '"') inQ = true;
+    else if (c === ",") { r.push(f); f = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      r.push(f); rows.push(r); r = []; f = "";
+    } else f += c;
+  }
+  if (f.length || r.length) { r.push(f); rows.push(r); }
+  return rows;
+}
+function parseAns(v, opts) {
+  const t = v.trim();
+  const i = opts.findIndex(o => o.toLowerCase() === t.toLowerCase());
+  if (i >= 0) return i;
+  const m = {A: 0, B: 1, C: 2, D: 3, "১": 0, "২": 1, "৩": 2, "৪": 3, "1": 0, "2": 1, "3": 2, "4": 3};
+  const u = t.toUpperCase();
+  return u in m ? m[u] : -1;
+}
+async function importCSV(file) {
+  const rows = parseCSV(await file.text());
+  const add = []; let dup = 0, bad = 0;
+  for (const raw of rows) {
+    const r = raw.map(x => x.trim());
+    if (!r.some(Boolean) || r[0] === "প্রশ্ন") continue;
+    if (r.length < 7 || !r.slice(0, 7).every(Boolean)) { bad++; continue; }
+    const [question, a, b, c, d, ans, sub] = r;
+    const idx = parseAns(ans, [a, b, c, d]);
+    if (idx < 0) { bad++; continue; }
+    const q = {question, a, b, c, d, ans: idx, sub, ch: r[7] || UNK, asked: 0, wrong: 0, bm: 0, last: ""};
+    q.k = keyOf(q);
+    if (keys.has(q.k)) { dup++; continue; }
+    keys.add(q.k); add.push(q);
+  }
+  await write(add, "add");
+  await loadAll(); renderHome();
+  msg("impMsg", `✅ Added: ${add.length} · Duplicates: ${dup} · Skipped: ${bad}`);
+}
+
+// ---------- Backup ----------
+function backup() {
+  const blob = new Blob([JSON.stringify({q: Q, log: L, set: S})], {type: "application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "prostuti_backup_" + today() + ".json";
+  a.click();
+  msg("bkMsg", "💾 Backup is downloading.");
+}
+async function restore(file) {
+  const obj = JSON.parse(await file.text());
+  const add = [];
+  for (const q0 of obj.q || []) {
+    const q = {question: q0.question, a: q0.a, b: q0.b, c: q0.c, d: q0.d, ans: q0.ans, sub: q0.sub,
+               ch: q0.ch || UNK, asked: q0.asked || 0, wrong: q0.wrong || 0, bm: q0.bm || 0, last: q0.last || ""};
+    q.k = keyOf(q);
+    if (keys.has(q.k)) continue;
+    keys.add(q.k); add.push(q);
+  }
+  await write(add, "add");
+  if (obj.log) { L = Object.assign(obj.log, L); localStorage.setItem("plog", JSON.stringify(L)); }
+  await loadAll(); renderHome();
+  msg("bkMsg", `♻️ Restored: ${add.length} questions`);
+}
+
+// ---------- Navigation ----------
+function show(id) {
+  document.querySelectorAll(".sec").forEach(s => s.classList.toggle("on", s.id === id));
+  window.scrollTo(0, 0);
+}
+function setNav(name) { document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.go === name)); }
+function go(name) {
+  setNav(name);
+  if (name === "home") { renderHome(); show("s-home"); }
+  else if (name === "rev") startPractice("rev");
+  else if (name === "bm") startPractice("bm");
+  else if (name === "time") { show("s-time"); clockTick(); }
+  else if (name === "stats") { renderStats(); show("s-stats"); }
+  else if (name === "set") show("s-set");
+}
+function stopTimer() { clearInterval(tInt); tInt = null; }
+
+// ---------- Home and subjects ----------
+function renderHome() {
+  const t = Q.length, a = Q.filter(q => q.asked).length;
+  const w = Q.filter(q => q.wrong).length, b = Q.filter(q => q.bm).length;
+  msg("sumline", `Total ${t} · Left ${t - a} · Wrong ${w} · Saved ${b}`);
+  const m = {};
+  Q.forEach(q => { const o = m[q.sub] || (m[q.sub] = {t: 0, r: 0}); o.t++; if (!q.asked) o.r++; });
+  const box = $("subjList"); box.innerHTML = "";
+  Object.keys(m).sort().forEach(s => {
+    const card = el("div", "", "card");
+    card.appendChild(row(el("b", s), el("span", `${m[s].r} left / ${m[s].t}`, "mut")));
+    card.appendChild(el("button", "Open", "", () => openSubj(s)));
+    box.appendChild(card);
+  });
+  if (!Q.length) box.appendChild(el("p", "No questions yet. Upload a CSV below.", "mut"));
+}
+function openSubj(s) {
+  scope = {sub: s, ch: null};
+  $("subjTitle").textContent = s;
+  const m = {};
+  Q.filter(q => q.sub === s).forEach(q => {
+    const c = chOf(q); const o = m[c] || (m[c] = {t: 0, r: 0}); o.t++; if (!q.asked) o.r++;
+  });
+  const box = $("chList"); box.innerHTML = "";
+  Object.keys(m).sort().forEach(c => {
+    box.appendChild(row(el("b", c), el("span", `${m[c].r} left / ${m[c].t}`, "mut")));
+    box.appendChild(el("button", "Practice", "", () => startPractice("prac", s, c)));
+    box.appendChild(el("button", "Mock test", "ghost", () => startTestSetup(s, c)));
+  });
+  show("s-subj");
+}
+
+// ---------- Practice, wrong, saved ----------
+function pool() {
+  if (mode === "rev") return Q.filter(q => q.wrong === 1 && inScope(q));
+  if (mode === "bm") return Q.filter(q => q.bm === 1 && inScope(q));
+  return Q.filter(q => q.asked === 0 && inScope(q));
+}
+function startPractice(m, sub, ch) {
+  mode = m; test = null; stopTimer();
+  scope = {sub: sub || null, ch: ch || null};
+  nextPrac(); show("s-quiz");
+}
+function emptyText() {
+  if (mode === "rev") return "🎉 No wrong questions left.";
+  if (mode === "bm") return "No saved questions yet.";
+  return "✅ No new questions here. Reset from Home to start again.";
+}
+function nextPrac() {
+  const p = pool();
+  $("qact").innerHTML = ""; $("opts").innerHTML = ""; $("tbox").textContent = ""; $("tools").innerHTML = "";
+  if (!p.length) { cur = null; $("qmeta").textContent = ""; $("qtext").textContent = emptyText(); return; }
+  cur = p[Math.floor(Math.random() * p.length)];
+  showPrac();
+}
+function showPrac() {
+  $("qmeta").textContent = `${cur.sub} › ${chOf(cur)} · ${pool().length} left`;
+  $("qtext").textContent = cur.question;
+  updateBm(cur); renderTools(cur);
+  const box = $("opts"); box.innerHTML = "";
+  [cur.a, cur.b, cur.c, cur.d].forEach((txt, i) => box.appendChild(el("button", txt, "opt", () => answerPrac(i))));
+}
+function updateBm(q) { $("bmBtn").textContent = q.bm ? "★ Saved" : "☆ Bookmark"; }
+async function answerPrac(i) {
+  const ok = i === cur.ans;
+  const btns = $("opts").children;
+  for (let j = 0; j < btns.length; j++) {
+    btns[j].disabled = true;
+    if (j === cur.ans) btns[j].classList.add("right");
+    else if (j === i) btns[j].classList.add("wrong");
+  }
+  if (mode === "rev") { if (ok) cur.wrong = 0; }
+  else { cur.asked = 1; cur.wrong = ok ? 0 : 1; }
+  cur.last = today();
+  logAdd(1, ok ? 1 : 0);
+  await write([cur], "put");
+  $("qact").innerHTML = "";
+  $("qact").appendChild(el("button", ok ? "✅ Correct! Next question" : "❌ Wrong. Next question", "full", nextPrac));
+}
+
+// ---------- Mock test ----------
+function startTestSetup(sub, ch) {
+  scope = {sub: sub || null, ch: ch || null};
+  const p = Q.filter(inScope);
+  if (!p.length) { show("s-quiz"); $("qtext").textContent = "No questions in this section."; return; }
+  const n = Math.min(S.tc, p.length);
+  test = {n, list: p.slice().sort((a, b) => (a.asked - b.asked) || (Math.random() - 0.5)).slice(0, n),
+          ans: Array(n).fill(-1), i: 0};
+  $("tsInfo").textContent = `${sub || "All subjects"}${ch ? " › " + ch : ""} · ${n} questions` +
+    (p.length < S.tc ? ` (only ${p.length} available here)` : "");
+  show("s-tstart");
+}
+function startTest(withTimer) {
+  mode = "test"; timerOn = withTimer; paused = false;
+  tLeft = test.n * 60; submitArmed = false;
+  show("s-quiz"); renderTest();
+  stopTimer();
+  if (timerOn) tInt = setInterval(tickT, 1000);
+}
+function tickT() {
+  if (paused || !test) return;
+  tLeft--; updateTbox();
+  if (tLeft <= 0) finishTest(true);
+}
+function updateTbox() {
+  if (!test) return;
+  let t = `Question ${test.i + 1}/${test.n}`;
+  if (timerOn) t += ` · ⏱ ${fmt(tLeft)}${paused ? " (paused)" : ""}`;
+  $("tbox").textContent = t;
+  $("tbox").style.color = timerOn && tLeft <= 300 ? "var(--bad)" : "";
+}
+function renderTest() {
+  const q = test.list[test.i];
+  submitArmed = false;
+  $("qmeta").textContent = `${q.sub} › ${chOf(q)}`;
+  $("qtext").textContent = q.question;
+  updateBm(q); updateTbox(); renderTools(q);
+  const box = $("opts"); box.innerHTML = "";
+  [q.a, q.b, q.c, q.d].forEach((txt, j) => {
+    box.appendChild(el("button", txt, "opt" + (test.ans[test.i] === j ? " sel" : ""), () => { test.ans[test.i] = j; renderTest(); }));
+  });
+  const act = $("qact"); act.innerHTML = "";
+  act.appendChild(el("button", "⬅️ Previous", "ghost", () => { test.i--; renderTest(); }));
+  act.lastChild.disabled = test.i === 0;
+  if (test.i < test.n - 1) act.appendChild(el("button", "Next ➡️", "", () => { test.i++; renderTest(); }));
+  if (timerOn) act.appendChild(el("button", paused ? "▶ Resume" : "⏸ Pause", "ghost", () => { paused = !paused; renderTest(); }));
+  act.appendChild(el("button", submitArmed ? "Tap again to submit" : "✅ Submit", "", () => {
+    if (!submitArmed) { submitArmed = true; renderTest(); } else finishTest(false);
+  }));
+}
+function finishTest(auto) {
+  const T = test; if (!T) return;
+  stopTimer();
+  let c = 0, w = 0; const changed = [];
+  T.list.forEach((q, j) => {
+    const a = T.ans[j]; if (a === -1) return;
+    q.asked = 1; q.wrong = a === q.ans ? 0 : 1; q.last = today();
+    changed.push(q);
+    if (a === q.ans) c++; else w++;
+  });
+  logAdd(changed.length, c);
+  write(changed, "put");
+  const score = c - w * S.neg;
+  const used = timerOn ? T.n * 60 - tLeft : null;
+  const body = $("resBody"); body.innerHTML = "";
+  body.appendChild(el("p", `${auto ? "⏰ Time's up! " : ""}Score: ${score.toFixed(2)} / ${T.n}`, "big"));
+  body.appendChild(el("p", `Correct: ${c} · Wrong: ${w} · Skipped: ${T.n - changed.length}`));
+  body.appendChild(el("p", `Negative marking: ${S.neg ? "-" + S.neg + " per wrong" : "none"}`, "mut"));
+  if (used !== null) body.appendChild(el("p", `Time used: ${fmt(used)}`, "mut"));
+  body.appendChild(el("p", "Wrong answers:"));
+  T.list.forEach((q, j) => {
+    const a = T.ans[j];
+    if (a === -1 || a === q.ans) return;
+    const box = el("div", "", "card");
+    box.appendChild(el("div", q.question));
+    box.appendChild(el("div", "Your answer: " + [q.a, q.b, q.c, q.d][a], "mut"));
+    box.appendChild(el("div", "Correct answer: " + [q.a, q.b, q.c, q.d][q.ans], "mut"));
+    body.appendChild(box);
+  });
+  test = null; submitArmed = false;
+  show("s-res");
+}
+
+// ---------- Tools: image search, AI helper, chapter ----------
+function renderTools(q) {
+  const t = $("tools"); t.innerHTML = "";
+  const r = el("div", "", "");
+  r.appendChild(el("button", "🔍 Image search", "ghost", () =>
+    window.open("https://www.google.com/search?tbm=isch&q=" + encodeURIComponent(q.question), "_blank")));
+  r.appendChild(el("button", "🤖 Claude", "ghost", () => askAI("https://claude.ai/new", q)));
+  r.appendChild(el("button", "🤖 Gemini", "ghost", () => askAI("https://gemini.google.com/app", q)));
+  r.appendChild(el("button", "✏️ Chapter", "ghost", () => toggleChEdit(q)));
+  t.appendChild(r);
+  const p = el("div", "", ""); p.id = "panel"; t.appendChild(p);
+}
+function askAI(url, q) {
+  const text = `${q.question}\nA. ${q.a}\nB. ${q.b}\nC. ${q.c}\nD. ${q.d}\n\nWhich option is correct? Explain briefly.`;
+  const p = $("panel"); p.innerHTML = "";
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.readOnly = true; ta.rows = 6;
+  ta.style.cssText = "width:100%;font:inherit;font-size:14px;margin-top:6px";
+  p.appendChild(el("p", "Copy this question and paste it in the new tab.", "mut"));
+  p.appendChild(ta);
+  try { navigator.clipboard.writeText(text); } catch (e) {}
+  window.open(url, "_blank");
+}
+function toggleChEdit(q) {
+  const p = $("panel"); p.innerHTML = "";
+  const chs = [...new Set(Q.filter(x => x.sub === q.sub).map(chOf))].sort();
+  const inp = document.createElement("input");
+  inp.value = chOf(q); inp.setAttribute("list", "chl");
+  inp.style.cssText = "width:70%;font:inherit;padding:8px";
+  const dl = document.createElement("datalist"); dl.id = "chl";
+  chs.forEach(c => { const o = document.createElement("option"); o.value = c; dl.appendChild(o); });
+  p.append(dl, inp);
+  p.appendChild(el("button", "Save", "", async () => {
+    q.ch = inp.value.trim() || UNK;
+    await write([q], "put");
+    if (mode === "test") renderTest(); else showPrac();
+  }));
+}
+
+// ---------- Reports ----------
+function renderStats() {
+  const d = L[today()] || {n: 0, c: 0};
+  msg("today", `Today: ${d.n} questions answered, ${d.c} correct`);
+  const days = [];
+  for (let i = 29; i >= 0; i--) {
+    const x = new Date(); x.setDate(x.getDate() - i);
+    const k = x.toLocaleDateString("en-CA");
+    days.push({k, n: (L[k] && L[k].n) || 0});
+  }
+  const max = Math.max(1, ...days.map(x => x.n));
+  const bars = $("bars"); bars.innerHTML = "";
+  days.forEach(x => {
+    const b = el("div", "", "");
+    b.style.height = Math.max(2, x.n / max * 100) + "%";
+    b.title = x.k + ": " + x.n;
+    bars.appendChild(b);
+  });
+  renderCal();
+  const mk = today().slice(0, 7);
+  const monthTotal = Object.keys(L).filter(k => k.startsWith(mk)).reduce((s, k) => s + L[k].n, 0);
+  msg("barLbl", `Best day: ${max} · This month: ${monthTotal} questions`);
+  const m = {};
+  Q.forEach(q => {
+    const key = q.sub + " › " + chOf(q);
+    const o = m[key] || (m[key] = {t: 0, a: 0, w: 0, last: ""});
+    o.t++; if (q.asked) o.a++; if (q.wrong) o.w++;
+    if (q.last && q.last > o.last) o.last = q.last;
+  });
+  const cs = $("chStats"); cs.innerHTML = "";
+  Object.keys(m).sort().forEach(k => {
+    const o = m[k];
+    cs.appendChild(el("div", k));
+    cs.appendChild(el("div", `${o.a}/${o.t} done · ${o.w} wrong` + (o.last ? ` · last ${o.last}` : " · not started"), "mut"));
+  });
+  if (!Object.keys(m).length) cs.appendChild(el("p", "No questions yet.", "mut"));
+  const t = Q.length, a = Q.filter(q => q.asked).length;
+  $("totStats").innerHTML = "";
+  $("totStats").appendChild(el("b", "Overall"));
+  $("totStats").appendChild(el("p", `Total ${t} · Done ${a} · Left ${t - a} · Wrong ${Q.filter(q => q.wrong).length} · Saved ${Q.filter(q => q.bm).length}`, "mut"));
+}
+
+// ---------- Calendar ----------
+let calY = new Date().getFullYear(), calM = new Date().getMonth();
+function renderCal() {
+  const head = $("calHead"); head.innerHTML = "";
+  const name = new Date(calY, calM, 1).toLocaleDateString("en-US", {month: "long", year: "numeric"});
+  head.appendChild(el("button", "◀", "ghost", () => { calM--; if (calM < 0) { calM = 11; calY--; } renderCal(); }));
+  head.appendChild(el("b", name));
+  head.appendChild(el("button", "▶", "ghost", () => { calM++; if (calM > 11) { calM = 0; calY++; } renderCal(); }));
+  const g = $("calGrid"); g.innerHTML = "";
+  g.style.cssText = "display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin-top:8px";
+  ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].forEach(d => g.appendChild(el("div", d, "mut")));
+  const first = new Date(calY, calM, 1).getDay();
+  const days = new Date(calY, calM + 1, 0).getDate();
+  for (let i = 0; i < first; i++) g.appendChild(el("div"));
+  for (let d = 1; d <= days; d++) {
+    const key = `${calY}-${String(calM + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const n = (L[key] && L[key].n) || 0;
+    const c = el("div", String(d));
+    c.style.cssText = `padding:8px 0;border-radius:8px;cursor:pointer;background:${n ? `rgba(31,78,156,${Math.min(1, 0.25 + n / 40)})` : "transparent"};color:${n > 20 ? "#fff" : "var(--tx)"}`;
+    if (key === today()) c.style.outline = "2px solid var(--pri)";
+    c.onclick = () => { const x = L[key] || {n: 0, c: 0}; msg("calInfo", `${key}: ${x.n} questions, ${x.c} correct`); };
+    g.appendChild(c);
+  }
+}
+
+// ---------- Clock, countdown, stopwatch ----------
+function clockTick() {
+  const n = new Date();
+  const hm = n.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"});
+  $("clock").textContent = hm;
+  $("bigClock").textContent = n.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit", second: "2-digit"});
+  $("dateTxt").textContent = n.toLocaleDateString("en-US", {weekday: "long", year: "numeric", month: "long", day: "numeric"});
+}
+setInterval(clockTick, 1000); clockTick();
+
+function cdShow() { $("cdDisp").textContent = fmt(cdLeft); }
+$("cdStart").onclick = () => {
+  if (!cdLeft) cdLeft = Math.max(1, Number($("cdMin").value) || 1) * 60;
+  clearInterval(cdInt);
+  cdInt = setInterval(() => { cdLeft--; cdShow(); if (cdLeft <= 0) { clearInterval(cdInt); cdLeft = 0; cdShow(); new Audio && 0; } }, 1000);
+  cdShow();
+};
+$("cdPause").onclick = () => clearInterval(cdInt);
+$("cdReset").onclick = () => { clearInterval(cdInt); cdLeft = 0; $("cdDisp").textContent = "00:00"; };
+$("cdMin").onchange = () => { if (!cdLeft) $("cdDisp").textContent = fmt(Number($("cdMin").value) * 60); };
+
+function swShow() {
+  const s = Math.floor(swMs / 1000), t = Math.floor((swMs % 1000) / 100);
+  $("swDisp").textContent = fmt(s) + "." + t;
+}
+$("swStart").onclick = () => {
+  clearInterval(swInt);
+  const began = performance.now() - swMs;
+  swInt = setInterval(() => { swMs = performance.now() - began; swShow(); }, 100);
+};
+$("swPause").onclick = () => clearInterval(swInt);
+$("swLap").onclick = () => { swLaps.unshift(fmt(Math.floor(swMs / 1000)) + "." + Math.floor((swMs % 1000) / 100)); $("laps").textContent = "Laps: " + swLaps.join(" · "); };
+$("swReset").onclick = () => { clearInterval(swInt); swMs = 0; swLaps = []; swShow(); $("laps").textContent = ""; };
+
+// ---------- Settings ----------
+function applySettings() {
+  document.body.style.fontSize = S.fs + "px";
+  document.documentElement.setAttribute("data-theme", S.dark ? "dark" : "light");
+  document.documentElement.style.filter = S.bw ? "grayscale(1)" : "";
+  $("clock").style.display = S.clock ? "" : "none";
+  if (!cdLeft) $("cdDisp").textContent = fmt(S.cd * 60);
+  $("cdMin").value = S.cd;
+  localStorage.setItem("pset", JSON.stringify(S));
+}
+function initSettings() {
+  $("setNeg").value = String(S.neg);
+  $("setTc").value = String(S.tc);
+  $("setTimer").checked = S.timer;
+  $("setCdMin").value = String(S.cd);
+  $("setFs").value = String(S.fs);
+  $("setClock").checked = S.clock;
+  $("setDark").checked = S.dark;
+  $("setNeg").onchange = e => { S.neg = Number(e.target.value); applySettings(); };
+  $("setTc").onchange = e => { S.tc = Number(e.target.value); applySettings(); };
+  $("setTimer").onchange = e => { S.timer = e.target.checked; applySettings(); };
+  $("setCdMin").onchange = e => { S.cd = Number(e.target.value); applySettings(); };
+  $("setFs").onchange = e => { S.fs = Number(e.target.value); applySettings(); };
+  $("setClock").onchange = e => { S.clock = e.target.checked; applySettings(); };
+  $("setDark").onchange = e => { S.dark = e.target.checked; applySettings(); };
+  $("setBw").checked = !!S.bw;
+  $("setBw").onchange = e => { S.bw = e.target.checked; applySettings(); };
+  applySettings();
+}
+
+// ---------- Events ----------
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.go));
+$("bMix").onclick = () => startPractice("prac");
+$("bMixTest").onclick = () => startTestSetup(null, null);
+$("sPrac").onclick = () => startPractice("prac", scope.sub, null);
+$("sTest").onclick = () => startTestSetup(scope.sub, null);
+$("tOn").onclick = () => startTest(true);
+$("tOff").onclick = () => startTest(false);
+$("tBack").onclick = () => { setNav("home"); renderHome(); show("s-home"); };
+$("qBack").onclick = () => { stopTimer(); test = null; setNav("home"); renderHome(); show("s-home"); };
+$("rHome").onclick = () => { setNav("home"); renderHome(); show("s-home"); };
+$("bmBtn").onclick = () => {
+  const q = test ? test.list[test.i] : cur;
+  if (!q) return;
+  q.bm = q.bm ? 0 : 1;
+  write([q], "put"); updateBm(q);
+};
+$("bImp").onclick = () => $("fileCsv").click();
+$("fileCsv").onchange = async e => {
+  const f = e.target.files[0];
+  if (f) { msg("impMsg", "⏳ Adding..."); try { await importCSV(f); } catch (err) { msg("impMsg", "❌ " + err.message); } }
+  e.target.value = "";
+};
+$("bBak").onclick = backup;
+$("bRes").onclick = () => $("fileRes").click();
+$("fileRes").onchange = async e => {
+  const f = e.target.files[0];
+  if (f) { try { await restore(f); } catch (err) { msg("bkMsg", "❌ This backup file is not valid."); } }
+  e.target.value = "";
+};
+$("bReset").onclick = async () => {
+  if (!resetArmed) {
+    resetArmed = true;
+    msg("bkMsg", "⚠️ Tap 🔄 again to confirm. Wrong answers and saved questions are kept.");
+    setTimeout(() => { resetArmed = false; }, 8000);
+    return;
+  }
+  resetArmed = false;
+  Q.forEach(q => { q.asked = 0; });
+  await write(Q, "put");
+  renderHome();
+  msg("bkMsg", "🔄 Reset done.");
+};
+
+
+(async function init() {
+  try {
+    db = await new Promise((res, rej) => {
+      const r = indexedDB.open(DB, 1);
+      r.onupgradeneeded = () => {
+        const s = r.result.createObjectStore(ST, {keyPath: "id", autoIncrement: true});
+        s.createIndex("k", "k", {unique: true});
+      };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    await loadAll();
+    initSettings();
+    renderHome();
+  } catch (err) {
+    msg("sumline", "❌ Could not open the database: " + err.message);
+  }
+})();
+</script>
+</body>
+</html>
