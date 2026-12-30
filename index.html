@@ -4,7 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="claude:search" content="Prostuti Quiz, a study app for competitive exams. Practice by subject and chapter, mock tests with timer and negative marking, wrong-question review, bookmarks, monthly reports, clock, countdown timer and stopwatch. Questions are in Bangla, the interface is in English.">
-<title>Prostuti Quiz</title>
+<title>Prostuti Quiz</title><link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f4e9c">
+  <link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f4e9c">
+  
 <style>
 :root{--bg:#f2f5fb;--card:#fff;--tx:#1d2330;--pri:#1f4e9c;--ok:#2e9e4f;--bad:#c63c3c;--mut:#6b7280;--sel:#dbe6f7}
 :root[data-theme=dark]{--bg:#121822;--card:#1d2634;--tx:#e8edf5;--pri:#6c9ee8;--mut:#9aa6b8;--sel:#2b3a52}
@@ -699,6 +703,13 @@ $("bReset").onclick = async () => {
     msg("sumline", "❌ Could not open the database: " + err.message);
   }
 })();
+</script></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js');
+  }
 </script>
+</body>
+  
 </body>
 </html>
